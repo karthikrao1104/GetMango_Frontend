@@ -246,6 +246,9 @@ export const manageApi = {
     apiRequest(`/api/v1/manage/catalog/pincodes/${id}/`, { method: 'PATCH', body: payload }),
   deletePincode: (id) =>
     apiRequest(`/api/v1/manage/catalog/pincodes/${id}/`, { method: 'DELETE' }),
+  getOrderingStatus: () => apiRequest('/api/v1/manage/ordering-status/'),
+  updateOrderingStatus: (payload) =>
+    apiRequest('/api/v1/manage/ordering-status/', { method: 'PATCH', body: payload }),
   getSettings: () => apiRequest('/api/v1/manage/settings/'),
   updateSettings: (payload) =>
     apiRequest('/api/v1/manage/settings/', { method: 'PATCH', body: payload }),

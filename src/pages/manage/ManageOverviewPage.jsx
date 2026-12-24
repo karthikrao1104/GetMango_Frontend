@@ -2,12 +2,15 @@ import { ArrowRight, PhoneCall, PlusCircle, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { manageApi } from '../../api/client.js'
+import { OrderSessionToggle } from '../../components/OrderSessionToggle.jsx'
 import { CODStatusBadge, OrderStatusBadge } from '../../components/StatusBadge.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { useStore } from '../../context/StoreContext.jsx'
 import { formatINR } from '../../lib/format.js'
 
 export function ManageOverviewPage() {
   const { user } = useAuth()
+  const { settings, loading: settingsLoading, error: settingsError } = useStore()
   const perms = user?.permissions || {}
   const isAdmin = Boolean(user?.is_superuser || perms.can_manage_team)
   const [data, setData] = useState(null)
@@ -31,14 +34,32 @@ export function ManageOverviewPage() {
     load()
   }, [load])
 
+  useEffect(() => {
+    if (settingsLoading || settingsError) return
+    setData((prev) => {
+      if (!prev) return prev
+      const nextNote = settings.harvest_status_note || ''
+      if (prev.ordering_open === settings.ordering_open && (prev.harvest_status_note || '') === nextNote) {
+        return prev
+      }
+      return {
+        ...prev,
+        ordering_open: settings.ordering_open,
+        harvest_status_note: nextNote,
+      }
+    })
+  }, [settings.ordering_open, settings.harvest_status_note, settingsLoading, settingsError])
+
   return (
     <div>
       <div className="mc-header">
         <div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
-            <span className={`badge ${data?.ordering_open ? 'badge-green' : 'badge-danger'}`}>
-              {data?.ordering_open ? 'Ordering OPEN' : 'Ordering CLOSED'}
-            </span>
+            {data ? (
+              <span className={`badge ${data.ordering_open ? 'badge-green' : 'badge-danger'}`}>
+                {data.ordering_open ? 'Orders OPEN' : 'Orders PAUSED'}
+              </span>
+            ) : null}
             {data?.show_sample_notice ? <span className="badge badge-yellow">Sample catalog active</span> : null}
           </div>
           <h1>{isAdmin ? 'Admin Overview' : 'Manager Overview'}</h1>
@@ -72,6 +93,23 @@ export function ManageOverviewPage() {
         </div>
       ) : data ? (
         <>
+          <OrderSessionToggle
+            orderingOpen={data.ordering_open}
+            harvestStatusNote={data.harvest_status_note || ''}
+            showNoteEditor
+            onChange={(updated) =>
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      ordering_open: updated.ordering_open,
+                      harvest_status_note: updated.harvest_status_note,
+                    }
+                  : prev
+              )
+            }
+          />
+
           <div className="mc-kpi-grid">
             <Link to="/manage/orders?status=AWAITING_CALL" className="mc-kpi mc-kpi-yellow">
               <span className="mc-kpi-label">Awaiting call</span>

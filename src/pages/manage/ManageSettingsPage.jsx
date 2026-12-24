@@ -1,10 +1,11 @@
 import { Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { manageApi } from '../../api/client.js'
+import { OrderSessionToggle } from '../../components/OrderSessionToggle.jsx'
 import { useStore } from '../../context/StoreContext.jsx'
 
 export function ManageSettingsPage() {
-  const { refreshSettings } = useStore()
+  const { settings, loading: settingsLoading, error: settingsError, refreshSettings } = useStore()
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
@@ -16,6 +17,14 @@ export function ManageSettingsPage() {
       .then((data) => setForm(data))
       .catch((err) => setError(err?.message || 'Unable to load store settings.'))
   }, [])
+
+  useEffect(() => {
+    if (settingsLoading || settingsError) return
+    setForm((prev) => {
+      if (!prev || prev.ordering_open === settings.ordering_open) return prev
+      return { ...prev, ordering_open: settings.ordering_open }
+    })
+  }, [settings.ordering_open, settingsLoading, settingsError])
 
   const handleSave = async (e) => {
     e.preventDefault()
@@ -45,27 +54,32 @@ export function ManageSettingsPage() {
       <div className="mc-header">
         <div>
           <h1>Store Settings</h1>
-          <p>Super Admin only — control ordering open/closed, contact details, and storefront copy.</p>
+          <p>Super Admin only — manage order sessions, contact details, and storefront copy.</p>
         </div>
       </div>
 
       {notice ? <div className="alert alert-success">{notice}</div> : null}
       {error ? <div className="alert alert-error">{error}</div> : null}
 
-      <form onSubmit={handleSave} className="mc-card form-grid">
-        <div className="form-full mc-action-box" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div>
-            <h4 style={{ marginBottom: 2 }}>Accept customer orders</h4>
-            <p className="field-hint" style={{ margin: 0 }}>Turn OFF anytime your harvest pauses.</p>
-          </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
-            <input type="checkbox" checked={Boolean(form.ordering_open)} onChange={(e) => set('ordering_open', e.target.checked)} />
-            {form.ordering_open ? 'Ordering OPEN' : 'Ordering CLOSED'}
-          </label>
-        </div>
+      <OrderSessionToggle
+        orderingOpen={form.ordering_open}
+        harvestStatusNote={form.harvest_status_note || ''}
+        onChange={(updated) =>
+          setForm((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ordering_open: updated.ordering_open,
+                  harvest_status_note: updated.harvest_status_note,
+                }
+              : prev
+          )
+        }
+      />
 
+      <form onSubmit={handleSave} className="mc-card form-grid">
         <div className="field form-full">
-          <label htmlFor="s-note">Harvest status note (shown when paused)</label>
+          <label htmlFor="s-note">Harvest status note (shown only when orders are paused)</label>
           <input id="s-note" value={form.harvest_status_note || ''} onChange={(e) => set('harvest_status_note', e.target.value)} />
         </div>
 

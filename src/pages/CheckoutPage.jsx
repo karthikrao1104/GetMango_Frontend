@@ -60,7 +60,7 @@ export function CheckoutPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { settings } = useStore()
+  const { settings, ordersPaused, refreshSettings } = useStore()
   const { cart, loading: cartLoading, buyNowItem, clearBuyNowItem, refreshCart } = useCart()
 
   const isBuyNowMode = searchParams.get('mode') === 'buy-now' && Boolean(buyNowItem)
@@ -191,12 +191,15 @@ export function CheckoutPage() {
       } catch (err) {
         if (!mountedRef.current) return
         setQuote(null)
+        if (err?.code === 'ordering_closed') {
+          refreshSettings().catch(() => {})
+        }
         setQuoteError(err?.message || 'Unable to compute your order estimate right now.')
       } finally {
         if (mountedRef.current) setQuoteLoading(false)
       }
     },
-    [checkoutItems]
+    [checkoutItems, refreshSettings]
   )
 
   // Refresh server quote whenever checkout items or valid 6-digit PIN changes
@@ -262,8 +265,8 @@ export function CheckoutPage() {
     setFormError('')
     setPriceChangedNotice(false)
 
-    if (!settings.ordering_open) {
-      setFormError('Orders are currently paused. Please check back when the harvest reopens.')
+    if (ordersPaused) {
+      setFormError('Orders are currently paused. Please check back when the harvest opens.')
       return
     }
     if (!checkoutItems.length) {
@@ -330,6 +333,9 @@ export function CheckoutPage() {
           mapped[k] = Array.isArray(v) ? v[0] : String(v)
         })
         setFieldErrors(mapped)
+      }
+      if (err?.code === 'ordering_closed') {
+        refreshSettings().catch(() => {})
       }
       if (err?.data?.quote) {
         setQuote(err.data.quote)
@@ -402,10 +408,10 @@ export function CheckoutPage() {
         ) : null}
       </div>
 
-      {!settings.ordering_open ? (
+      {ordersPaused ? (
         <div className="alert alert-warn" role="alert">
-          <strong>Orders are currently closed.</strong>{' '}
-          {settings.harvest_status_note || 'Please check back when the next harvest opens.'}
+          <strong>Orders are currently paused.</strong>{' '}
+          {settings.harvest_status_note || 'Please check back when the harvest opens.'}
         </div>
       ) : null}
 
@@ -709,7 +715,7 @@ export function CheckoutPage() {
           <button
             type="submit"
             className="btn btn-primary btn-block"
-            disabled={submitting || quoteLoading || !quote?.quote_token || !settings.ordering_open}
+            disabled={submitting || quoteLoading || !quote?.quote_token || ordersPaused}
           >
             <PhoneCall size={18} aria-hidden="true" />
             {submitting ? 'Placing COD order…' : 'Place COD order'}

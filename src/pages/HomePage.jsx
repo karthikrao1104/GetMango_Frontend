@@ -9,7 +9,7 @@ import { useStore } from '../context/StoreContext.jsx'
 import { formatINR } from '../lib/format.js'
 
 export function HomePage() {
-  const { settings, error: settingsError, refreshSettings } = useStore()
+  const { settings, error: settingsError, ordersPaused, refreshSettings } = useStore()
   const [varieties, setVarieties] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
@@ -114,7 +114,7 @@ export function HomePage() {
             </Link>
           </div>
 
-          {!settings.ordering_open && !loading && !loadError ? (
+          {ordersPaused && !loading && !loadError ? (
             <div className="alert alert-info" role="status">
               <strong>Orders are currently paused.</strong>{' '}
               {settings.harvest_status_note ||

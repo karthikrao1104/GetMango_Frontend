@@ -8,7 +8,7 @@ import { useStore } from '../context/StoreContext.jsx'
 import { formatINR, formatWeight } from '../lib/format.js'
 
 export function ShopPage() {
-  const { settings } = useStore()
+  const { settings, ordersPaused } = useStore()
   const [searchParams, setSearchParams] = useSearchParams()
   const [varieties, setVarieties] = useState([])
   const [weights, setWeights] = useState([])
@@ -86,7 +86,7 @@ export function ShopPage() {
         ) : null}
       </div>
 
-      {!settings.ordering_open ? (
+      {ordersPaused ? (
         <div className="alert alert-info" role="status">
           <strong>Ordering is currently paused.</strong>{' '}
           {settings.harvest_status_note || 'You can browse our varieties now and check back when orders reopen.'}

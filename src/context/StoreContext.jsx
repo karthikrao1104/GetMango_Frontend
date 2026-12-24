@@ -6,7 +6,7 @@ const StoreContext = createContext(null)
 
 const FALLBACK_SETTINGS = {
   store_name: 'Get Mango',
-  ordering_open: false,
+  ordering_open: true,
   harvest_status_note: '',
   hero_headline: 'Mangoes from our family farm',
   farm_tagline:
@@ -51,8 +51,10 @@ export function StoreProvider({ children }) {
     refreshSettings()
   }, [refreshSettings])
 
+  const ordersPaused = !loading && !error && settings.ordering_open === false
+
   return (
-    <StoreContext.Provider value={{ settings, loading, error, refreshSettings }}>
+    <StoreContext.Provider value={{ settings, loading, error, ordersPaused, refreshSettings }}>
       {children}
     </StoreContext.Provider>
   )

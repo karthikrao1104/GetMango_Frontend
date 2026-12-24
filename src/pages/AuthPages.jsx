@@ -220,7 +220,7 @@ export function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               error={fieldErrors.password}
             />
-            <span className="field-hint">At least 8 characters. Avoid common or all-numeric passwords.</span>
+            <span className="field-hint">At least 4 characters.</span>
             {fieldErrors.password ? <span className="field-error">{fieldErrors.password}</span> : null}
           </div>
 

@@ -6,6 +6,7 @@ import { INTRO_SESSION_KEY } from '../config/siteConfig.js'
 import { AuthProvider } from '../context/AuthContext.jsx'
 import { CartProvider } from '../context/CartContext.jsx'
 import { StoreProvider } from '../context/StoreContext.jsx'
+import { ManageCatalogPage } from '../pages/manage/ManageCatalogPage.jsx'
 
 function renderAt(path) {
   return render(
@@ -80,6 +81,46 @@ describe('Get Mango storefront routes', () => {
       }
       return { ok: false, status: 401, headers: { get: () => 'application/json' }, json: async () => ({ detail: 'Auth required' }) }
     })
+  })
+
+  it('lets an admin create the first pack for an existing variety', async () => {
+    const variety = { id: 4, name: 'Catalog test variety', is_available: true, packs: [] }
+    const payload = {
+      variety: variety.id,
+      sku: 'TEST-2KG',
+      label: '2 kg box',
+      weight_grams: '2000',
+      price_inr: '275.50',
+      available_stock: '4',
+    }
+    const savePack = vi.fn()
+    window.fetch = vi.fn(async (url, request) => {
+      if (url.endsWith('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      if (url.endsWith('/manage/catalog/packs/') && request.method === 'POST') {
+        savePack(JSON.parse(request.body))
+        variety.packs.push({ id: 12, ...payload, weight_display: '2 kg', is_active: true })
+        return Response.json(variety.packs[0], { status: 201 })
+      }
+      if (url.endsWith('/manage/catalog/')) return Response.json({ varieties: [variety], pincodes: [] })
+      throw new Error(`Unexpected request to ${url}`)
+    })
+
+    render(<ManageCatalogPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Add pack' }))
+    for (const [label, value] of [
+      ['SKU', payload.sku],
+      ['Pack label', payload.label],
+      ['Weight (g)', payload.weight_grams],
+      ['Price (₹)', payload.price_inr],
+      ['Stock (boxes)', payload.available_stock],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Create pack' }))
+
+    expect(await screen.findByText('Pack created.')).toBeInTheDocument()
+    expect(await screen.findByText(payload.sku)).toBeInTheDocument()
+    expect(savePack).toHaveBeenCalledExactlyOnceWith(payload)
   })
 
   it('renders the real homepage underneath immediately with hero copy and hides unconfigured contacts', async () => {
@@ -179,5 +220,115 @@ describe('Get Mango storefront routes', () => {
       expect(screen.getByRole('heading', { name: /manager overview/i })).toBeInTheDocument()
     })
     expect(screen.queryByRole('link', { name: /managers & users/i })).not.toBeInTheDocument()
+  })
+
+  it('lets a manager pause and reopen orders with the switch control', async () => {
+    let isOpen = true
+    const patchCalls = []
+    window.fetch = vi.fn(async (url, request) => {
+      const s = String(url)
+      if (s.includes('/auth/login/')) {
+        return Response.json({
+          csrfToken: 'new-token',
+          user: {
+            id: 2,
+            email: 'mgr@example.com',
+            full_name: 'Kiran Manager',
+            role: 'MANAGER',
+            is_staff: true,
+            is_superuser: false,
+            permissions: {
+              can_access_console: true,
+              can_view_orders: true,
+              can_manage_orders: true,
+              can_toggle_ordering: true,
+              can_view_customers: false,
+              can_manage_catalog: false,
+              can_manage_team: false,
+            },
+          },
+        })
+      }
+      if (s.includes('/manage/ordering-status/') && request?.method === 'PATCH') {
+        const body = JSON.parse(request.body)
+        patchCalls.push(body)
+        isOpen = body.ordering_open
+        return Response.json({ ordering_open: isOpen, harvest_status_note: body.harvest_status_note || '' })
+      }
+      if (s.includes('/manage/overview/')) {
+        return Response.json({
+          ordering_open: isOpen,
+          harvest_status_note: '',
+          show_sample_notice: false,
+          counts: { awaiting_call: 0, confirmed: 0, packed: 0, out_for_delivery: 0, delivered: 0, all: 0 },
+          pending_cod_display: '₹0',
+          collected_cod_display: '₹0',
+          customer_count: null,
+          low_stock_packs: [],
+          active_orders: [],
+        })
+      }
+      if (s.includes('/catalog/settings/')) {
+        return Response.json({ store_name: 'Get Mango', ordering_open: isOpen, harvest_status_note: '', faqs: [] })
+      }
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Auth required' }, { status: 401 })
+    })
+
+    renderAt('/login')
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'mgr@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'ManagerPassword!456' } })
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+
+    const pauseBtn = await screen.findByRole('button', { name: /pause orders/i })
+    fireEvent.click(pauseBtn)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /open orders/i })).toBeInTheDocument()
+    })
+    expect(patchCalls[0]).toEqual({ ordering_open: false })
+  })
+
+  it('shows paused banner on shop only when ordering is explicitly paused, not on settings error', async () => {
+    window.fetch = vi.fn(async (url) => {
+      const s = String(url)
+      if (s.includes('/catalog/settings/')) {
+        return Response.json({ detail: 'Temporarily down' }, { status: 500 })
+      }
+      if (s.includes('/catalog/varieties/')) {
+        return Response.json({ count: 0, available_pack_weights: [], results: [] })
+      }
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Auth required' }, { status: 401 })
+    })
+
+    renderAt('/shop')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /shop mangoes/i })).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/ordering is currently paused/i)).not.toBeInTheDocument()
+  })
+
+  it('shows paused banner on shop when ordering_open is false', async () => {
+    window.fetch = vi.fn(async (url) => {
+      const s = String(url)
+      if (s.includes('/catalog/settings/')) {
+        return Response.json({
+          store_name: 'Get Mango',
+          ordering_open: false,
+          harvest_status_note: 'Closed until morning.',
+          faqs: [],
+        })
+      }
+      if (s.includes('/catalog/varieties/')) {
+        return Response.json({ count: 0, available_pack_weights: [], results: [] })
+      }
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Auth required' }, { status: 401 })
+    })
+
+    renderAt('/shop')
+    expect(await screen.findByText(/ordering is currently paused/i)).toBeInTheDocument()
+    expect(screen.getByText(/closed until morning/i)).toBeInTheDocument()
   })
 })

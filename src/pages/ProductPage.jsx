@@ -10,7 +10,7 @@ import { formatINR, formatWeight } from '../lib/format.js'
 export function ProductPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
-  const { settings } = useStore()
+  const { settings, ordersPaused } = useStore()
   const { addItem, setBuyNowItem } = useCart()
 
   const [variety, setVariety] = useState(null)
@@ -96,7 +96,7 @@ export function ProductPage() {
       : selectedPack.available_stock
     : 0
 
-  const canOrder = Boolean(settings.ordering_open && selectedPack?.is_orderable && maxAllowed >= 1)
+  const canOrder = Boolean(!ordersPaused && selectedPack?.is_orderable && maxAllowed >= 1)
   const clampedQty = Math.max(1, Math.min(quantity, maxAllowed || 1))
   const lineTotalPaise = selectedPack ? selectedPack.price_paise * clampedQty : 0
   const totalWeightGrams = selectedPack ? selectedPack.weight_grams * clampedQty : 0
@@ -226,7 +226,7 @@ export function ProductPage() {
 
           <p>{variety.description}</p>
 
-          {!settings.ordering_open ? (
+          {ordersPaused ? (
             <div className="alert alert-info" role="status">
               Orders are currently paused.{' '}
               {settings.harvest_status_note || 'Please check back when the harvest opens.'}

@@ -15,23 +15,35 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { manageApi } from '../api/client.js'
 import { ROUTES, STORE_NAME } from '../config/siteConfig.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useStore } from '../context/StoreContext.jsx'
 import { BrandMark } from './BrandMark.jsx'
+import { OrderSessionToggle } from './OrderSessionToggle.jsx'
 
 export function ManageLayout({ children }) {
   const { user, logout } = useAuth()
+  const { settings } = useStore()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [awaitingCount, setAwaitingCount] = useState(0)
+  const [orderingOpen, setOrderingOpen] = useState(Boolean(settings.ordering_open))
 
   const perms = user?.permissions || {}
   const isAdmin = Boolean(user?.is_superuser || perms.can_manage_team)
+
+  useEffect(() => {
+    setOrderingOpen(Boolean(settings.ordering_open))
+  }, [settings.ordering_open])
 
   useEffect(() => {
     let active = true
     manageApi
       .overview()
       .then((d) => {
-        if (active) setAwaitingCount(d?.counts?.awaiting_call || 0)
+        if (!active) return
+        setAwaitingCount(d?.counts?.awaiting_call || 0)
+        if (typeof d?.ordering_open === 'boolean') {
+          setOrderingOpen(d.ordering_open)
+        }
       })
       .catch(() => {})
     return () => {
@@ -58,6 +70,12 @@ export function ManageLayout({ children }) {
             <span className="mc-role-chip">{isAdmin ? 'Super Admin' : 'Manager'}</span>
           </div>
         </Link>
+
+        <OrderSessionToggle
+          variant="sidebar"
+          orderingOpen={orderingOpen}
+          onChange={(u) => setOrderingOpen(Boolean(u.ordering_open))}
+        />
 
         <nav className="mc-nav">
           <NavLink to="/manage" end className="mc-nav-link" onClick={close}>

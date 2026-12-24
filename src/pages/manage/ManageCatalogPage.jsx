@@ -2,6 +2,14 @@ import { Plus, Save, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { manageApi } from '../../api/client.js'
 
+const PACK_FIELDS = [
+  { name: 'sku', label: 'SKU', maxLength: 64 },
+  { name: 'label', label: 'Pack label', maxLength: 80 },
+  { name: 'weight_grams', label: 'Weight (g)', type: 'number', min: 1, step: 1 },
+  { name: 'price_inr', label: 'Price (₹)', type: 'number', min: 0.01, step: 0.01 },
+  { name: 'available_stock', label: 'Stock (boxes)', type: 'number', min: 0, step: 1 },
+]
+
 export function ManageCatalogPage() {
   const [tab, setTab] = useState('products')
   const [varieties, setVarieties] = useState([])
@@ -10,6 +18,8 @@ export function ManageCatalogPage() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [packDrafts, setPackDrafts] = useState({})
+  const [newPack, setNewPack] = useState(null)
+  const [creatingPack, setCreatingPack] = useState(false)
   const [newPin, setNewPin] = useState({ pincode: '', area_name: '', city: '', state: '', delivery_fee_inr: '50' })
   const [newVariety, setNewVariety] = useState({ name: '', tagline: '', description: '', season: '' })
   const [showAddVariety, setShowAddVariety] = useState(false)
@@ -38,6 +48,24 @@ export function ManageCatalogPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const handleCreatePack = async (e) => {
+    e.preventDefault()
+    if (creatingPack) return
+    setCreatingPack(true)
+    setError('')
+    setNotice('')
+    try {
+      await manageApi.createPack(newPack)
+      setNewPack(null)
+      setNotice('Pack created.')
+      await load()
+    } catch (err) {
+      setError(err?.message || 'Could not create pack.')
+    } finally {
+      setCreatingPack(false)
+    }
+  }
 
   const savePack = async (packId) => {
     setError('')
@@ -191,6 +219,17 @@ export function ManageCatalogPage() {
                 </div>
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {!v.is_archived ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      aria-expanded={newPack?.variety === v.id}
+                      disabled={creatingPack}
+                      onClick={() => setNewPack(newPack?.variety === v.id ? null : { variety: v.id })}
+                    >
+                      {newPack?.variety === v.id ? 'Cancel add pack' : 'Add pack'}
+                    </button>
+                  ) : null}
                   <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
                     Upload photo
                     <input
@@ -205,6 +244,28 @@ export function ManageCatalogPage() {
                   </button>
                 </div>
               </div>
+
+              {newPack?.variety === v.id ? (
+                <form onSubmit={handleCreatePack} className="form-grid" style={{ marginBottom: 18 }}>
+                  {PACK_FIELDS.map(({ name, label, ...attributes }) => (
+                    <div key={name} className="field">
+                      <label htmlFor={`pack-${name}`}>{label}</label>
+                      <input
+                        id={`pack-${name}`}
+                        required
+                        {...attributes}
+                        value={newPack[name] ?? ''}
+                        onChange={(e) => setNewPack((pack) => ({ ...pack, [name]: e.target.value }))}
+                      />
+                    </div>
+                  ))}
+                  <div className="form-full">
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={creatingPack}>
+                      {creatingPack ? 'Creating…' : 'Create pack'}
+                    </button>
+                  </div>
+                </form>
+              ) : null}
 
               <div className="mc-table-wrap">
                 <table className="mc-table">

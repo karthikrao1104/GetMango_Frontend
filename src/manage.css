@@ -467,6 +467,223 @@ a.mc-kpi:hover {
   display: none;
 }
 
+/* Order session ON/OFF switch (Admin & Manager console) */
+.mc-sidebar-switch-box {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 249, 237, 0.16);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.mc-sidebar-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc-sidebar-switch-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 249, 237, 0.76);
+}
+
+.mc-sidebar-switch-state {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.mc-sidebar-switch-state.is-open {
+  color: #8CF0B0;
+}
+
+.mc-sidebar-switch-state.is-paused {
+  color: #FFB4A8;
+}
+
+.mc-sidebar-switch-error {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: #FFD2CB;
+}
+
+.mc-session-card {
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: clamp(16px, 2.4vw, 22px);
+  margin-bottom: 18px;
+  box-shadow: 0 4px 16px rgba(22, 75, 53, 0.05);
+}
+
+.mc-session-card.is-open {
+  border-left: 5px solid var(--green);
+}
+
+.mc-session-card.is-paused {
+  border-left: 5px solid var(--danger);
+  background: #FFF9F8;
+}
+
+.mc-session-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.mc-session-eyebrow {
+  margin-bottom: 6px;
+}
+
+.mc-session-title {
+  margin: 0 0 4px;
+  font-size: 1.14rem;
+  color: var(--ink);
+}
+
+.mc-session-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 560px;
+}
+
+.mc-session-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.mc-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.mc-switch-btn:hover:not(:disabled) {
+  border-color: var(--green);
+}
+
+.mc-switch-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.mc-switch-btn-sm {
+  padding: 3px;
+  border: 0;
+  background: transparent;
+}
+
+.mc-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: #C0392B;
+  transition: background-color 0.16s ease;
+}
+
+.mc-switch-btn-sm .mc-switch-track {
+  width: 40px;
+  height: 22px;
+}
+
+.mc-switch-thumb {
+  position: absolute;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s ease;
+}
+
+.mc-switch-btn-sm .mc-switch-thumb {
+  width: 16px;
+  height: 16px;
+}
+
+.mc-switch-btn.is-on .mc-switch-track {
+  background: #1B7A4B;
+}
+
+.mc-switch-btn.is-on .mc-switch-thumb {
+  transform: translateX(20px);
+}
+
+.mc-switch-btn-sm.is-on .mc-switch-thumb {
+  transform: translateX(18px);
+}
+
+.mc-switch-text {
+  min-width: 28px;
+  text-align: left;
+}
+
+.mc-session-note-row {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mc-session-note-row label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mc-session-note-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mc-session-note-inputs input {
+  flex: 1 1 240px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.mc-session-feedback {
+  margin-top: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.mc-session-feedback.is-ok {
+  color: var(--green);
+}
+
+.mc-session-feedback.is-err {
+  color: var(--danger);
+}
+
 @media (max-width: 920px) {
   .mc-shell {
     grid-template-columns: 1fr;
