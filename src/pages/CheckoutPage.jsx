@@ -166,8 +166,36 @@ export function CheckoutPage() {
 
   const requestQuote = useCallback(
     async (pinValue) => {
-      const pinCheck = validatePincode(pinValue)
-      if (!pinCheck.valid || !checkoutItems.length) {
+      if (!checkoutItems.length) {
+        setQuote(null)
+        setPincodeStatus(null)
+        setQuoteError('')
+        return
+      }
+      const rawPin = (pinValue || '').replace(/\s+/g, '')
+      if (!rawPin) {
+        setPincodeStatus(null)
+        setQuoteLoading(true)
+        setQuoteError('')
+        try {
+          const q = await checkoutApi.quote(checkoutItems, '')
+          if (!mountedRef.current) return
+          setQuote(q)
+          setQuoteError('')
+        } catch (err) {
+          if (!mountedRef.current) return
+          setQuote(null)
+          if (err?.code === 'ordering_closed') {
+            refreshSettings().catch(() => {})
+          }
+          setQuoteError(err?.message || 'Unable to compute your order estimate right now.')
+        } finally {
+          if (mountedRef.current) setQuoteLoading(false)
+        }
+        return
+      }
+      const pinCheck = validatePincode(rawPin)
+      if (!pinCheck.valid) {
         setQuote(null)
         setPincodeStatus(null)
         setQuoteError('')
@@ -202,13 +230,13 @@ export function CheckoutPage() {
     [checkoutItems, refreshSettings]
   )
 
-  // Refresh server quote whenever checkout items or valid 6-digit PIN changes
+  // Refresh server quote whenever checkout items or PIN code changes (blank PIN quotes immediately)
   useEffect(() => {
     const pinClean = (form.pincode || '').replace(/\s+/g, '')
-    if (pinClean.length === 6 && checkoutItems.length > 0) {
+    if (checkoutItems.length > 0 && (pinClean === '' || pinClean.length === 6)) {
       const timer = window.setTimeout(() => {
         requestQuote(pinClean)
-      }, 250)
+      }, pinClean === '' ? 0 : 250)
       return () => window.clearTimeout(timer)
     }
     setQuote(null)
@@ -245,18 +273,21 @@ export function CheckoutPage() {
 
   const validateClient = () => {
     const errors = {}
-    if (form.recipient_name.trim().length < 2) errors.recipient_name = 'Enter the recipient name.'
-    const phoneCheck = validateIndianMobile(form.phone)
-    if (!phoneCheck.valid) errors.phone = phoneCheck.error
-    if (form.address_line1.trim().length < 4) errors.address_line1 = 'Enter the house number, flat, or street address.'
-    if (form.locality.trim().length < 2) errors.locality = 'Enter the village, area, or locality.'
-    if (form.city.trim().length < 2) errors.city = 'Enter the city or district.'
-    if (form.state.trim().length < 2) errors.state = 'Enter the state.'
-    const pinCheck = validatePincode(form.pincode)
-    if (!pinCheck.valid) errors.pincode = pinCheck.error
+    let normalizedPhone = ''
+    if (form.phone.trim()) {
+      const phoneCheck = validateIndianMobile(form.phone)
+      if (!phoneCheck.valid) errors.phone = phoneCheck.error
+      else normalizedPhone = phoneCheck.normalized
+    }
+    let normalizedPin = ''
+    if (form.pincode.trim()) {
+      const pinCheck = validatePincode(form.pincode)
+      if (!pinCheck.valid) errors.pincode = pinCheck.error
+      else normalizedPin = pinCheck.normalized
+    }
     if (form.delivery_note.trim().length > 300) errors.delivery_note = 'Keep the note within 300 characters.'
     setFieldErrors(errors)
-    return { ok: Object.keys(errors).length === 0, phone: phoneCheck.normalized, pincode: pinCheck.normalized }
+    return { ok: Object.keys(errors).length === 0, phone: normalizedPhone, pincode: normalizedPin }
   }
 
   const handleSubmit = async (e) => {
@@ -429,7 +460,7 @@ export function CheckoutPage() {
         <div className="panel">
           <h2 style={{ fontSize: '1.35rem', marginBottom: 12 }}>Delivery details</h2>
           <p className="field-hint" style={{ marginBottom: 16 }}>
-            We will use your mobile number to call and confirm your order and final amount. No GPS or online payment required.
+            All delivery details are optional for now — you can leave fields blank or fill in what you have. No GPS or online payment required.
           </p>
 
           {addresses.length > 0 ? (
@@ -468,13 +499,12 @@ export function CheckoutPage() {
 
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="chk-name">Recipient name *</label>
+              <label htmlFor="chk-name">Recipient name (optional)</label>
               <input
                 id="chk-name"
                 name="recipient_name"
                 type="text"
                 autoComplete="name"
-                required
                 value={form.recipient_name}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.recipient_name ? 'true' : undefined}
@@ -483,7 +513,7 @@ export function CheckoutPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="chk-phone">Indian mobile number *</label>
+              <label htmlFor="chk-phone">Indian mobile number (optional)</label>
               <input
                 id="chk-phone"
                 name="phone"
@@ -491,23 +521,21 @@ export function CheckoutPage() {
                 inputMode="tel"
                 autoComplete="tel"
                 placeholder="+91 98765 43210"
-                required
                 value={form.phone}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.phone ? 'true' : undefined}
               />
-              <span className="field-hint">Used to call and confirm your order.</span>
+              <span className="field-hint">Optional — used to call and confirm your order.</span>
               {fieldErrors.phone ? <span className="field-error">{fieldErrors.phone}</span> : null}
             </div>
 
             <div className="field form-full">
-              <label htmlFor="chk-line1">House / flat / street *</label>
+              <label htmlFor="chk-line1">House / flat / street (optional)</label>
               <input
                 id="chk-line1"
                 name="address_line1"
                 type="text"
                 autoComplete="street-address"
-                required
                 value={form.address_line1}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.address_line1 ? 'true' : undefined}
@@ -516,12 +544,11 @@ export function CheckoutPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="chk-locality">Village / locality *</label>
+              <label htmlFor="chk-locality">Village / locality (optional)</label>
               <input
                 id="chk-locality"
                 name="locality"
                 type="text"
-                required
                 value={form.locality}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.locality ? 'true' : undefined}
@@ -541,13 +568,12 @@ export function CheckoutPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="chk-city">City / district *</label>
+              <label htmlFor="chk-city">City / district (optional)</label>
               <input
                 id="chk-city"
                 name="city"
                 type="text"
                 autoComplete="address-level2"
-                required
                 value={form.city}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.city ? 'true' : undefined}
@@ -556,13 +582,12 @@ export function CheckoutPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="chk-state">State *</label>
+              <label htmlFor="chk-state">State (optional)</label>
               <input
                 id="chk-state"
                 name="state"
                 type="text"
                 autoComplete="address-level1"
-                required
                 value={form.state}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.state ? 'true' : undefined}
@@ -571,7 +596,7 @@ export function CheckoutPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="chk-pin">6-digit PIN code *</label>
+              <label htmlFor="chk-pin">6-digit PIN code (optional)</label>
               <input
                 id="chk-pin"
                 name="pincode"
@@ -580,7 +605,6 @@ export function CheckoutPage() {
                 maxLength={6}
                 autoComplete="postal-code"
                 placeholder="500001"
-                required
                 value={form.pincode}
                 onChange={handleChange}
                 aria-invalid={fieldErrors.pincode ? 'true' : undefined}
@@ -645,7 +669,7 @@ export function CheckoutPage() {
             </div>
           ) : !quote ? (
             <div className="alert alert-info">
-              Enter a serviceable 6-digit Indian PIN code to see your exact delivery fee and server-verified estimated total.
+              Enter all 6 digits of your PIN code to check delivery fee, or leave it blank to place a sample order.
             </div>
           ) : (
             <>
@@ -686,7 +710,7 @@ export function CheckoutPage() {
                 <strong>{formatINR(quote.estimated_subtotal_paise)}</strong>
               </div>
               <div className="summary-row">
-                <span>Delivery fee ({quote.pincode})</span>
+                <span>{quote.pincode ? `Delivery fee (${quote.pincode})` : 'Delivery fee (not set)'}</span>
                 <strong>{formatINR(quote.delivery_fee_paise)}</strong>
               </div>
               <div className="summary-row summary-total">

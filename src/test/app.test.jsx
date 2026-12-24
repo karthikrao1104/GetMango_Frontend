@@ -123,6 +123,61 @@ describe('Get Mango storefront routes', () => {
     expect(savePack).toHaveBeenCalledExactlyOnceWith(payload)
   })
 
+  it('lets an admin create a new variety together with multiple packs', async () => {
+    let submittedFormData = null
+    const varieties = []
+    window.fetch = vi.fn(async (url, request) => {
+      if (url.endsWith('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      if (url.endsWith('/manage/catalog/varieties/') && request.method === 'POST') {
+        submittedFormData = request.body
+        const parsedPacks = JSON.parse(request.body.get('packs'))
+        varieties.push({
+          id: 9,
+          name: request.body.get('name'),
+          is_available: true,
+          packs: parsedPacks.map((p, idx) => ({
+            id: idx + 1,
+            ...p,
+            weight_display: `${Number(p.weight_grams) / 1000} kg`,
+            is_active: true,
+          })),
+        })
+        return Response.json(varieties[0], { status: 201 })
+      }
+      if (url.endsWith('/manage/catalog/')) return Response.json({ varieties, pincodes: [] })
+      throw new Error(`Unexpected request to ${url}`)
+    })
+
+    render(<ManageCatalogPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /add variety/i }))
+    fireEvent.change(screen.getByLabelText(/variety name/i), { target: { value: 'Alphonso' } })
+    fireEvent.change(screen.getByLabelText(/season label/i), { target: { value: 'April – June' } })
+    fireEvent.change(screen.getByLabelText(/tasting notes/i), { target: { value: 'Sweet and rich' } })
+
+    fireEvent.change(screen.getByLabelText('SKU (Pack #1)'), { target: { value: 'ALP-2KG' } })
+    fireEvent.change(screen.getByLabelText('Pack label (Pack #1)'), { target: { value: '2 kg box' } })
+    fireEvent.change(screen.getByLabelText('Weight in grams (Pack #1)'), { target: { value: '2000' } })
+    fireEvent.change(screen.getByLabelText('Price in ₹ (Pack #1)'), { target: { value: '450' } })
+    fireEvent.change(screen.getByLabelText('Stock boxes (Pack #1)'), { target: { value: '12' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /add another pack/i }))
+    fireEvent.change(screen.getByLabelText('SKU (Pack #2)'), { target: { value: 'ALP-5KG' } })
+    fireEvent.change(screen.getByLabelText('Pack label (Pack #2)'), { target: { value: '5 kg box' } })
+    fireEvent.change(screen.getByLabelText('Weight in grams (Pack #2)'), { target: { value: '5000' } })
+    fireEvent.change(screen.getByLabelText('Price in ₹ (Pack #2)'), { target: { value: '1050' } })
+    fireEvent.change(screen.getByLabelText('Stock boxes (Pack #2)'), { target: { value: '6' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /^create variety$/i }))
+
+    expect(await screen.findByText('Variety created with 2 packs.')).toBeInTheDocument()
+    expect(await screen.findByText('ALP-2KG')).toBeInTheDocument()
+    expect(await screen.findByText('ALP-5KG')).toBeInTheDocument()
+    const sentPacks = JSON.parse(submittedFormData.get('packs'))
+    expect(sentPacks).toHaveLength(2)
+    expect(sentPacks[0].sku).toBe('ALP-2KG')
+    expect(sentPacks[1].sku).toBe('ALP-5KG')
+  })
+
   it('renders the real homepage underneath immediately with hero copy and hides unconfigured contacts', async () => {
     window.sessionStorage.setItem(INTRO_SESSION_KEY, '1')
     renderAt('/')

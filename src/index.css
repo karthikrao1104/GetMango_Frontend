@@ -143,9 +143,9 @@ p {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(255, 249, 237, 0.94);
+  background: rgba(253, 231, 215, 0.96);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #F3CCA8;
 }
 
 .header-inner {
@@ -193,7 +193,7 @@ p {
 
 .nav-link:hover,
 .nav-link.active {
-  background: var(--surface-warm);
+  background: rgba(255, 249, 237, 0.9);
   color: var(--green);
 }
 

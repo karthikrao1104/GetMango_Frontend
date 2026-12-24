@@ -10,6 +10,34 @@ const PACK_FIELDS = [
   { name: 'available_stock', label: 'Stock (boxes)', type: 'number', min: 0, step: 1 },
 ]
 
+const EMPTY_PACK_ROW = {
+  sku: '',
+  label: '',
+  weight_grams: '',
+  price_inr: '',
+  available_stock: '',
+  max_per_order: '',
+  fruit_count_note: '',
+}
+
+const EMPTY_VARIETY = {
+  name: '',
+  tagline: '',
+  description: '',
+  season: '',
+  tasting_notes: '',
+  ripening_notes: '',
+  image: null,
+  is_available: true,
+  packs: [{ ...EMPTY_PACK_ROW }],
+}
+
+function isPackRowBlank(row) {
+  return ![row.sku, row.label, row.weight_grams, row.price_inr, row.available_stock, row.max_per_order, row.fruit_count_note].some(
+    (v) => String(v || '').trim() !== ''
+  )
+}
+
 export function ManageCatalogPage() {
   const [tab, setTab] = useState('products')
   const [varieties, setVarieties] = useState([])
@@ -20,8 +48,9 @@ export function ManageCatalogPage() {
   const [packDrafts, setPackDrafts] = useState({})
   const [newPack, setNewPack] = useState(null)
   const [creatingPack, setCreatingPack] = useState(false)
+  const [creatingVariety, setCreatingVariety] = useState(false)
   const [newPin, setNewPin] = useState({ pincode: '', area_name: '', city: '', state: '', delivery_fee_inr: '50' })
-  const [newVariety, setNewVariety] = useState({ name: '', tagline: '', description: '', season: '' })
+  const [newVariety, setNewVariety] = useState(EMPTY_VARIETY)
   const [showAddVariety, setShowAddVariety] = useState(false)
 
   const load = useCallback(async () => {
@@ -111,23 +140,77 @@ export function ManageCatalogPage() {
     }
   }
 
+  const updateNewVarietyPack = (idx, key, value) => {
+    setNewVariety((prev) => ({
+      ...prev,
+      packs: prev.packs.map((row, i) => (i === idx ? { ...row, [key]: value } : row)),
+    }))
+  }
+
+  const addNewVarietyPackRow = () => {
+    setNewVariety((prev) => ({
+      ...prev,
+      packs: [...prev.packs, { ...EMPTY_PACK_ROW }],
+    }))
+  }
+
+  const removeNewVarietyPackRow = (idx) => {
+    setNewVariety((prev) => ({
+      ...prev,
+      packs: prev.packs.length > 1 ? prev.packs.filter((_, i) => i !== idx) : [{ ...EMPTY_PACK_ROW }],
+    }))
+  }
+
   const handleCreateVariety = async (e) => {
     e.preventDefault()
+    if (creatingVariety) return
     setError('')
     setNotice('')
+
+    const nonEmptyPacks = newVariety.packs.filter((row) => !isPackRowBlank(row))
+    for (let i = 0; i < nonEmptyPacks.length; i += 1) {
+      const row = nonEmptyPacks[i]
+      if (
+        !String(row.sku || '').trim() ||
+        !String(row.label || '').trim() ||
+        String(row.weight_grams || '').trim() === '' ||
+        String(row.price_inr || '').trim() === '' ||
+        String(row.available_stock || '').trim() === ''
+      ) {
+        setError(`Pack #${i + 1}: fill in SKU, Pack label, Weight (g), Price (₹), and Stock (boxes) — or clear/remove the row.`)
+        return
+      }
+    }
+
+    setCreatingVariety(true)
     try {
       const fd = new FormData()
       fd.append('name', newVariety.name)
       fd.append('tagline', newVariety.tagline)
       fd.append('description', newVariety.description || newVariety.name)
       fd.append('season', newVariety.season)
+      fd.append('tasting_notes', newVariety.tasting_notes)
+      fd.append('ripening_notes', newVariety.ripening_notes)
+      fd.append('is_available', newVariety.is_available ? 'true' : 'false')
+      if (newVariety.image) {
+        fd.append('image', newVariety.image)
+      }
+      if (nonEmptyPacks.length > 0) {
+        fd.append('packs', JSON.stringify(nonEmptyPacks))
+      }
       await manageApi.createVariety(fd)
-      setNewVariety({ name: '', tagline: '', description: '', season: '' })
+      setNewVariety(EMPTY_VARIETY)
       setShowAddVariety(false)
-      setNotice('Variety created.')
+      setNotice(
+        nonEmptyPacks.length > 0
+          ? `Variety created with ${nonEmptyPacks.length} pack${nonEmptyPacks.length === 1 ? '' : 's'}.`
+          : 'Variety created.'
+      )
       load()
     } catch (err) {
       setError(err?.message || 'Could not create variety.')
+    } finally {
+      setCreatingVariety(false)
     }
   }
 
@@ -177,25 +260,214 @@ export function ManageCatalogPage() {
       ) : tab === 'products' ? (
         <>
           {showAddVariety ? (
-            <form onSubmit={handleCreateVariety} className="mc-card form-grid">
-              <div className="field">
-                <label htmlFor="nv-name">Variety name *</label>
-                <input id="nv-name" required value={newVariety.name} onChange={(e) => setNewVariety((p) => ({ ...p, name: e.target.value }))} />
+            <form onSubmit={handleCreateVariety} className="mc-card">
+              <div className="mc-card-head">
+                <div>
+                  <h2 style={{ marginBottom: 2 }}>Add New Variety</h2>
+                  <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.88rem' }}>
+                    Enter variety details, photo, and pack sizes (SKU, weight, price, and box count) just like Banganapalli, Totapuri, and Neelam.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowAddVariety(false)}
+                >
+                  Cancel
+                </button>
               </div>
-              <div className="field">
-                <label htmlFor="nv-season">Season label</label>
-                <input id="nv-season" value={newVariety.season} onChange={(e) => setNewVariety((p) => ({ ...p, season: e.target.value }))} />
+
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="nv-name">Variety name *</label>
+                  <input
+                    id="nv-name"
+                    required
+                    placeholder="e.g., Alphonso"
+                    value={newVariety.name}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, name: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="nv-season">Season label</label>
+                  <input
+                    id="nv-season"
+                    placeholder="e.g., April – June"
+                    value={newVariety.season}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, season: e.target.value }))}
+                  />
+                </div>
+                <div className="field form-full">
+                  <label htmlFor="nv-tag">Short tagline</label>
+                  <input
+                    id="nv-tag"
+                    placeholder="e.g., Rich, sweet golden pulp with classic aroma."
+                    value={newVariety.tagline}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, tagline: e.target.value }))}
+                  />
+                </div>
+                <div className="field form-full">
+                  <label htmlFor="nv-desc">Description</label>
+                  <textarea
+                    id="nv-desc"
+                    rows={2}
+                    placeholder="Describe this mango variety for customers."
+                    value={newVariety.description}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, description: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="nv-taste">Tasting notes (optional)</label>
+                  <input
+                    id="nv-taste"
+                    placeholder="e.g., sweet, low-fibre, mellow aroma"
+                    value={newVariety.tasting_notes}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, tasting_notes: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="nv-ripen">Ripening &amp; care notes (optional)</label>
+                  <input
+                    id="nv-ripen"
+                    placeholder="e.g., Keep at room temperature in a dry ventilated spot"
+                    value={newVariety.ripening_notes}
+                    onChange={(e) => setNewVariety((p) => ({ ...p, ripening_notes: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="nv-image">Variety photo (JPG/PNG/WebP, max 5 MB)</label>
+                  <input
+                    id="nv-image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => setNewVariety((p) => ({ ...p, image: e.target.files?.[0] || null }))}
+                  />
+                </div>
+                <div className="field" style={{ justifyContent: 'center' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', marginTop: 22 }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(newVariety.is_available)}
+                      onChange={(e) => setNewVariety((p) => ({ ...p, is_available: e.target.checked }))}
+                    />
+                    Mark variety available for ordering
+                  </label>
+                </div>
               </div>
-              <div className="field form-full">
-                <label htmlFor="nv-tag">Short tagline</label>
-                <input id="nv-tag" value={newVariety.tagline} onChange={(e) => setNewVariety((p) => ({ ...p, tagline: e.target.value }))} />
+
+              <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
+                <div className="mc-card-head" style={{ marginBottom: 12 }}>
+                  <div>
+                    <h3 style={{ marginBottom: 2 }}>Pack Sizes (SKU, Weight, Price &amp; Boxes)</h3>
+                    <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.84rem' }}>
+                      Add one or more box sizes right away (for example, 2 kg box and 5 kg box). Stock is tracked separately per SKU.
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={addNewVarietyPackRow}>
+                    <Plus size={14} aria-hidden="true" />
+                    Add another pack
+                  </button>
+                </div>
+
+                {newVariety.packs.map((packRow, idx) => (
+                  <div
+                    key={idx}
+                    className="mc-action-box"
+                    style={{ marginBottom: 12 }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: '0.9rem', color: 'var(--green)' }}>Pack #{idx + 1}</strong>
+                      {newVariety.packs.length > 1 ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => removeNewVarietyPackRow(idx)}
+                          aria-label={`Remove pack ${idx + 1}`}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+
+                    <div className="form-grid">
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-sku`}>SKU (Pack #{idx + 1})</label>
+                        <input
+                          id={`nv-pack-${idx}-sku`}
+                          maxLength={64}
+                          placeholder="e.g., ALP-2KG"
+                          value={packRow.sku}
+                          onChange={(e) => updateNewVarietyPack(idx, 'sku', e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-label`}>Pack label (Pack #{idx + 1})</label>
+                        <input
+                          id={`nv-pack-${idx}-label`}
+                          maxLength={80}
+                          placeholder="e.g., 2 kg box"
+                          value={packRow.label}
+                          onChange={(e) => updateNewVarietyPack(idx, 'label', e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-weight`}>Weight in grams (Pack #{idx + 1})</label>
+                        <input
+                          id={`nv-pack-${idx}-weight`}
+                          type="number"
+                          min={1}
+                          step={1}
+                          placeholder="e.g., 2000 for 2 kg"
+                          value={packRow.weight_grams}
+                          onChange={(e) => updateNewVarietyPack(idx, 'weight_grams', e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-price`}>Price in ₹ (Pack #{idx + 1})</label>
+                        <input
+                          id={`nv-pack-${idx}-price`}
+                          type="number"
+                          min={0.01}
+                          step={0.01}
+                          placeholder="e.g., 450"
+                          value={packRow.price_inr}
+                          onChange={(e) => updateNewVarietyPack(idx, 'price_inr', e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-stock`}>Stock boxes (Pack #{idx + 1})</label>
+                        <input
+                          id={`nv-pack-${idx}-stock`}
+                          type="number"
+                          min={0}
+                          step={1}
+                          placeholder="e.g., 12"
+                          value={packRow.available_stock}
+                          onChange={(e) => updateNewVarietyPack(idx, 'available_stock', e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`nv-pack-${idx}-max`}>Max per order (optional)</label>
+                        <input
+                          id={`nv-pack-${idx}-max`}
+                          type="number"
+                          min={1}
+                          step={1}
+                          placeholder="e.g., 10"
+                          value={packRow.max_per_order}
+                          onChange={(e) => updateNewVarietyPack(idx, 'max_per_order', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="field form-full">
-                <label htmlFor="nv-desc">Description</label>
-                <textarea id="nv-desc" rows={2} value={newVariety.description} onChange={(e) => setNewVariety((p) => ({ ...p, description: e.target.value }))} />
-              </div>
-              <div className="form-full">
-                <button type="submit" className="btn btn-primary btn-sm">Create variety</button>
+
+              <div style={{ marginTop: 14 }}>
+                <button type="submit" className="btn btn-primary" disabled={creatingVariety}>
+                  {creatingVariety ? 'Creating variety…' : 'Create variety'}
+                </button>
               </div>
             </form>
           ) : null}
@@ -273,6 +545,13 @@ export function ManageCatalogPage() {
                     <tr><th>SKU</th><th>Pack</th><th>Weight</th><th>Price (₹)</th><th>Stock (boxes)</th><th>Active</th><th>Save</th></tr>
                   </thead>
                   <tbody>
+                    {v.packs.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>
+                          No packs added yet — click <strong>Add pack</strong> above to set SKU, weight, price, and box stock.
+                        </td>
+                      </tr>
+                    ) : null}
                     {v.packs.map((p) => {
                       const d = packDrafts[p.id] || { price_inr: p.price_inr, available_stock: String(p.available_stock), is_active: p.is_active }
                       return (

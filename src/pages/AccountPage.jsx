@@ -191,48 +191,43 @@ export function AccountPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-name">Recipient name *</label>
+              <label htmlFor="addr-name">Recipient name (optional)</label>
               <input
                 id="addr-name"
-                required
                 value={addrForm.recipient_name}
                 onChange={(e) => setAddrForm((p) => ({ ...p, recipient_name: e.target.value }))}
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-phone">Mobile number *</label>
+              <label htmlFor="addr-phone">Mobile number (optional)</label>
               <input
                 id="addr-phone"
                 type="tel"
-                required
                 value={addrForm.phone}
                 onChange={(e) => setAddrForm((p) => ({ ...p, phone: e.target.value }))}
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-pin">6-digit PIN code *</label>
+              <label htmlFor="addr-pin">6-digit PIN code (optional)</label>
               <input
                 id="addr-pin"
-                required
                 maxLength={6}
                 value={addrForm.pincode}
                 onChange={(e) => setAddrForm((p) => ({ ...p, pincode: e.target.value }))}
               />
             </div>
             <div className="field form-full">
-              <label htmlFor="addr-line1">House / flat / street *</label>
+              <label htmlFor="addr-line1">House / flat / street (optional)</label>
               <input
                 id="addr-line1"
-                required
                 value={addrForm.address_line1}
                 onChange={(e) => setAddrForm((p) => ({ ...p, address_line1: e.target.value }))}
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-locality">Village / locality *</label>
+              <label htmlFor="addr-locality">Village / locality (optional)</label>
               <input
                 id="addr-locality"
-                required
                 value={addrForm.locality}
                 onChange={(e) => setAddrForm((p) => ({ ...p, locality: e.target.value }))}
               />
@@ -246,19 +241,17 @@ export function AccountPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-city">City / district *</label>
+              <label htmlFor="addr-city">City / district (optional)</label>
               <input
                 id="addr-city"
-                required
                 value={addrForm.city}
                 onChange={(e) => setAddrForm((p) => ({ ...p, city: e.target.value }))}
               />
             </div>
             <div className="field">
-              <label htmlFor="addr-state">State *</label>
+              <label htmlFor="addr-state">State (optional)</label>
               <input
                 id="addr-state"
-                required
                 value={addrForm.state}
                 onChange={(e) => setAddrForm((p) => ({ ...p, state: e.target.value }))}
               />

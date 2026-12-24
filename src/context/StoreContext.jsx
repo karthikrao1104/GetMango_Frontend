@@ -23,8 +23,6 @@ const FALLBACK_SETTINGS = {
   cancellation_policy: '',
   privacy_policy: '',
   show_sample_notice: SHOW_SAMPLE_BANNER_DEFAULT,
-  sample_notice_text:
-    'Sample catalog for testing — replace with real varieties, photos, prices, and PIN codes before launch.',
   has_contact_details: false,
   faqs: [],
 }

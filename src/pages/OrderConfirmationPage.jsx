@@ -124,7 +124,7 @@ export function OrderConfirmationPage() {
           <div className="cod-callout" style={{ marginTop: 18 }}>
             <strong>
               <PhoneCall size={16} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-              Next step: we&rsquo;ll call {order.phone}
+              Next step: we&rsquo;ll call {order.phone || 'you'} to confirm
             </strong>
             <span style={{ fontSize: '0.92rem' }}>
               Nothing to pay now. Our farm team will call to confirm your mango boxes, delivery timing, and final Cash on Delivery amount.
@@ -203,9 +203,11 @@ export function OrderConfirmationPage() {
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="panel">
             <h2 style={{ fontSize: '1.2rem' }}>Delivery summary</h2>
-            <p style={{ marginBottom: 4 }}><strong>{order.recipient_name}</strong></p>
-            <p style={{ marginBottom: 6, color: 'var(--green)', fontWeight: 600 }}>{order.phone}</p>
-            <p style={{ color: 'var(--muted)', fontSize: '0.94rem', marginBottom: 6 }}>{order.full_address_line}</p>
+            <p style={{ marginBottom: 4 }}><strong>{order.recipient_name || 'Recipient not provided'}</strong></p>
+            {order.phone ? <p style={{ marginBottom: 6, color: 'var(--green)', fontWeight: 600 }}>{order.phone}</p> : null}
+            <p style={{ color: 'var(--muted)', fontSize: '0.94rem', marginBottom: 6 }}>
+              {order.full_address_line || 'No delivery address entered yet.'}
+            </p>
             {order.delivery_note ? (
               <p style={{ fontSize: '0.88rem', background: 'var(--surface-warm)', padding: '8px 10px', borderRadius: 8, marginBottom: 0 }}>
                 <strong>Note:</strong> {order.delivery_note}
