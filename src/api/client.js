@@ -41,11 +41,26 @@ function buildUrl(path) {
 async function ensureCsrfToken() {
   const existing = getCsrfToken()
   if (existing) return existing
-  const res = await fetch(buildUrl('/api/v1/auth/csrf/'), {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  })
+  let res
+  try {
+    res = await fetch(buildUrl('/api/v1/auth/csrf/'), {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    throw new ApiError(
+      'Unable to reach the Get Mango backend API. Make sure your Django backend is deployed and reachable.',
+      { status: 0, code: 'network_error' }
+    )
+  }
+  const ct = res.headers.get('content-type') || ''
+  if (!ct.includes('application/json')) {
+    throw new ApiError(
+      'Backend API is not connected to this deployment (received HTML instead of JSON). Set VITE_API_BASE_URL in Vercel and redeploy, or add the /api/v1 proxy rewrite in frontend/vercel.json.',
+      { status: res.status || 0, code: 'backend_not_configured' }
+    )
+  }
   if (res.ok) {
     const data = await res.json().catch(() => ({}))
     if (data?.csrfToken) {
@@ -115,6 +130,13 @@ export async function apiRequest(path, { method = 'GET', body = undefined, signa
       fields: data?.fields || null,
       data,
     })
+  }
+
+  if (response.ok && response.status !== 204 && !contentType.includes('application/json')) {
+    throw new ApiError(
+      'Backend API is not connected to this deployment (received HTML instead of JSON). Set VITE_API_BASE_URL in Vercel and redeploy, or add the /api/v1 proxy rewrite in frontend/vercel.json.',
+      { status: response.status, code: 'backend_not_configured' }
+    )
   }
 
   return data
