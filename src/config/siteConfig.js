@@ -6,6 +6,7 @@ export const CHECKOUT_ATTEMPT_KEY = 'getmango_checkout_attempt_v1'
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const SHOW_SAMPLE_BANNER_DEFAULT = import.meta.env.VITE_SHOW_SAMPLE_BANNER === 'true'
+export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
 
 export const ROUTES = {
   home: '/',

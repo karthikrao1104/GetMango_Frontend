@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authApi } from '../api/client.js'
+import { GoogleSignInButton } from '../components/GoogleSignInButton.jsx'
 import { PasswordInput } from '../components/PasswordInput.jsx'
 import { ROUTES } from '../config/siteConfig.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -100,6 +101,12 @@ export function LoginPage() {
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+
+        <GoogleSignInButton
+          text="continue_with"
+          onError={(msg) => setError(msg)}
+          onSuccess={() => navigate(nextPath, { replace: true })}
+        />
 
         <div style={{ marginTop: 18, fontSize: '0.92rem', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <Link to={ROUTES.forgotPassword}>Forgot your password?</Link>
@@ -243,6 +250,12 @@ export function RegisterPage() {
             {submitting ? 'Creating account…' : 'Create account'}
           </button>
         </form>
+
+        <GoogleSignInButton
+          text="signup_with"
+          onError={(msg) => setError(msg)}
+          onSuccess={() => navigate(nextPath, { replace: true })}
+        />
 
         <p style={{ marginTop: 18, fontSize: '0.92rem', marginBottom: 0 }}>
           Already have an account?{' '}

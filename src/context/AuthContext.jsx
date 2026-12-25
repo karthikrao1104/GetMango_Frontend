@@ -62,6 +62,14 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
+  const loginWithGoogle = useCallback(async (credential) => {
+    const data = await authApi.loginWithGoogle(credential)
+    authEpochRef.current += 1
+    setUser(data.user)
+    setAuthReady(true)
+    return data.user
+  }, [])
+
   const register = useCallback(async (payload) => {
     const data = await authApi.register(payload)
     authEpochRef.current += 1
@@ -99,6 +107,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         authReady,
         login,
+        loginWithGoogle,
         register,
         logout,
         refreshUser,

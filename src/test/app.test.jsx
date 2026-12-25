@@ -386,4 +386,19 @@ describe('Get Mango storefront routes', () => {
     expect(await screen.findByText(/ordering is currently paused/i)).toBeInTheDocument()
     expect(screen.getByText(/closed until morning/i)).toBeInTheDocument()
   })
+
+  it('shows disabled Google button with setup guidance when client ID is not configured', async () => {
+    window.fetch = vi.fn(async (url) => {
+      const s = String(url)
+      if (s.includes('/auth/google/')) return Response.json({ enabled: false, client_id: '' })
+      if (s.includes('/catalog/settings/')) return Response.json({ store_name: 'Get Mango', ordering_open: true, faqs: [] })
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Auth required' }, { status: 401 })
+    })
+
+    renderAt('/login')
+    const btn = await screen.findByRole('button', { name: /continue with google/i })
+    expect(btn).toBeDisabled()
+    expect(screen.getByText(/GOOGLE_OAUTH_CLIENT_ID/)).toBeInTheDocument()
+  })
 })

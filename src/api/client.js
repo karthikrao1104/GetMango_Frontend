@@ -147,6 +147,9 @@ export const authApi = {
   me: () => apiRequest('/api/v1/auth/me/'),
   register: (payload) => apiRequest('/api/v1/auth/register/', { method: 'POST', body: payload }),
   login: (payload) => apiRequest('/api/v1/auth/login/', { method: 'POST', body: payload }),
+  getGoogleConfig: () => apiRequest('/api/v1/auth/google/'),
+  loginWithGoogle: (credential) =>
+    apiRequest('/api/v1/auth/google/', { method: 'POST', body: { credential } }),
   logout: () => apiRequest('/api/v1/auth/logout/', { method: 'POST', body: {} }),
   updateProfile: (payload) => apiRequest('/api/v1/auth/me/', { method: 'PATCH', body: payload }),
   requestPasswordReset: (email) =>
