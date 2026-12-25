@@ -401,4 +401,54 @@ describe('Get Mango storefront routes', () => {
     expect(btn).toBeDisabled()
     expect(screen.getByText(/GOOGLE_OAUTH_CLIENT_ID/)).toBeInTheDocument()
   })
+
+  it('shows old/new password form for email accounts and email-link button for Google accounts on /account', async () => {
+    window.fetch = vi.fn(async (url) => {
+      const s = String(url)
+      if (s.includes('/auth/me/')) {
+        return Response.json({
+          user: {
+            id: 10,
+            email: 'local@example.com',
+            full_name: 'Local Buyer',
+            default_phone: '',
+            has_usable_password: true,
+            permissions: { can_access_console: false },
+          },
+        })
+      }
+      if (s.includes('/account/addresses/')) return Response.json([])
+      if (s.includes('/catalog/settings/')) return Response.json({ store_name: 'Get Mango', ordering_open: true, faqs: [] })
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Not found' }, { status: 404 })
+    })
+
+    const { unmount } = renderAt('/account')
+    expect(await screen.findByLabelText(/current password/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^change password$/i })).toBeInTheDocument()
+    unmount()
+
+    window.fetch = vi.fn(async (url) => {
+      const s = String(url)
+      if (s.includes('/auth/me/')) {
+        return Response.json({
+          user: {
+            id: 11,
+            email: 'buyer@gmail.com',
+            full_name: 'Gmail Buyer',
+            default_phone: '',
+            has_usable_password: false,
+            permissions: { can_access_console: false },
+          },
+        })
+      }
+      if (s.includes('/account/addresses/')) return Response.json([])
+      if (s.includes('/catalog/settings/')) return Response.json({ store_name: 'Get Mango', ordering_open: true, faqs: [] })
+      if (s.includes('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      return Response.json({ detail: 'Not found' }, { status: 404 })
+    })
+
+    renderAt('/account')
+    expect(await screen.findByRole('button', { name: /send password link to email/i })).toBeInTheDocument()
+  })
 })

@@ -1,7 +1,8 @@
-import { LogOut, Plus, Trash2 } from 'lucide-react'
+import { LogOut, Mail, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { accountApi } from '../api/client.js'
+import { accountApi, authApi } from '../api/client.js'
+import { PasswordInput } from '../components/PasswordInput.jsx'
 import { ROUTES } from '../config/siteConfig.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
@@ -28,6 +29,15 @@ export function AccountPage() {
   const [profileMsg, setProfileMsg] = useState('')
   const [profileErr, setProfileErr] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
+
+  const [oldPassword, setOldPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [pwMsg, setPwMsg] = useState('')
+  const [pwErr, setPwErr] = useState('')
+  const [pwFieldErrors, setPwFieldErrors] = useState({})
+  const [savingPw, setSavingPw] = useState(false)
+  const [sendingResetLink, setSendingResetLink] = useState(false)
 
   const [addresses, setAddresses] = useState([])
   const [showForm, setShowForm] = useState(false)
@@ -63,6 +73,66 @@ export function AccountPage() {
       setProfileErr(err?.message || 'Could not update profile.')
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    if (savingPw) return
+    setPwMsg('')
+    setPwErr('')
+    setPwFieldErrors({})
+    if (newPassword !== confirmPassword) {
+      setPwFieldErrors({ new_password_confirm: 'New passwords do not match.' })
+      return
+    }
+    setSavingPw(true)
+    try {
+      const res = await authApi.changePassword({
+        old_password: oldPassword,
+        new_password: newPassword,
+        new_password_confirm: confirmPassword,
+      })
+      setOldPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPwMsg(res?.detail || 'Your password has been updated.')
+    } catch (err) {
+      const mapped = {}
+      if (err?.fields) {
+        Object.entries(err.fields).forEach(([k, v]) => {
+          mapped[k] = Array.isArray(v) ? v.join(' ') : String(v)
+        })
+      }
+      setPwFieldErrors(mapped)
+      setPwErr(
+        mapped.old_password ||
+          mapped.new_password ||
+          mapped.new_password_confirm ||
+          err?.message ||
+          'Could not change your password.'
+      )
+    } finally {
+      setSavingPw(false)
+    }
+  }
+
+  const handleSendPasswordLink = async () => {
+    if (sendingResetLink || !user?.email) return
+    setPwMsg('')
+    setPwErr('')
+    setPwFieldErrors({})
+    setSendingResetLink(true)
+    try {
+      const res = await authApi.requestPasswordReset(user.email)
+      setPwMsg(
+        res?.detail ||
+          `We sent a password reset link to ${user.email}. Check your inbox (or backend/sent_emails locally).`
+      )
+    } catch (err) {
+      setPwErr(err?.message || 'Could not send a password link right now.')
+    } finally {
+      setSendingResetLink(false)
     }
   }
 
@@ -152,6 +222,85 @@ export function AccountPage() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="panel" style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: '1.3rem' }}>Password &amp; Security</h2>
+        {pwMsg ? <div className="alert alert-success" role="status">{pwMsg}</div> : null}
+        {pwErr ? <div className="alert alert-error" role="alert">{pwErr}</div> : null}
+
+        {user?.has_usable_password === false ? (
+          <div>
+            <p style={{ color: 'var(--muted)', marginBottom: 14 }}>
+              You signed in with Google (<strong>{user?.email}</strong>) and don&rsquo;t have a Get Mango password set yet. We can email a secure link to set or change your password.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={sendingResetLink}
+              onClick={handleSendPasswordLink}
+            >
+              <Mail size={16} aria-hidden="true" />
+              {sendingResetLink ? 'Sending link…' : 'Send password link to email'}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleChangePassword} className="form-grid">
+            <div className="field form-full">
+              <label htmlFor="acc-old-pw">Current password</label>
+              <PasswordInput
+                id="acc-old-pw"
+                name="old_password"
+                autoComplete="current-password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                error={pwFieldErrors.old_password}
+              />
+              {pwFieldErrors.old_password ? <span className="field-error">{pwFieldErrors.old_password}</span> : null}
+            </div>
+            <div className="field">
+              <label htmlFor="acc-new-pw">New password</label>
+              <PasswordInput
+                id="acc-new-pw"
+                name="new_password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                error={pwFieldErrors.new_password}
+              />
+              <span className="field-hint">At least 4 characters.</span>
+              {pwFieldErrors.new_password ? <span className="field-error">{pwFieldErrors.new_password}</span> : null}
+            </div>
+            <div className="field">
+              <label htmlFor="acc-confirm-pw">Confirm new password</label>
+              <PasswordInput
+                id="acc-confirm-pw"
+                name="new_password_confirm"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                error={pwFieldErrors.new_password_confirm}
+              />
+              {pwFieldErrors.new_password_confirm ? (
+                <span className="field-error">{pwFieldErrors.new_password_confirm}</span>
+              ) : null}
+            </div>
+            <div className="form-full" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <button type="submit" className="btn btn-primary" disabled={savingPw}>
+                {savingPw ? 'Updating password…' : 'Change password'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={sendingResetLink}
+                onClick={handleSendPasswordLink}
+              >
+                <Mail size={15} aria-hidden="true" />
+                {sendingResetLink ? 'Sending…' : 'Email me a reset link instead'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="panel">
