@@ -77,13 +77,13 @@ export function HomePage() {
           <div className="hero-media">
             <img
               src="/images/hero-bucket.jpg"
-              alt="Illustration of ripe golden mangoes overflowing from a wooden orchard bucket with deep green leaves"
-              width="1152"
-              height="864"
+              alt="Fresh ripe mangoes in a woven orchard basket"
+              width="1200"
+              height="900"
               fetchPriority="high"
             />
             {settings.show_sample_notice ? (
-              <span className="hero-media-caption">Sample orchard illustration</span>
+              <span className="hero-media-caption">Real mango harvest photo</span>
             ) : null}
           </div>
         </div>
@@ -245,7 +245,7 @@ export function HomePage() {
           <div className="story-media">
             <img
               src="/images/orchard-story.jpg"
-              alt="Editorial illustration of a sunlit mango orchard with leafy trees and woven baskets of harvested mangoes"
+              alt="Rows of mature mango trees in a sunlit Indian mango orchard"
               width="1280"
               height="720"
               loading="lazy"

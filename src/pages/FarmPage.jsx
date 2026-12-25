@@ -25,13 +25,13 @@ export function FarmPage() {
         <div className="story-media">
           <img
             src="/images/orchard-story.jpg"
-            alt="Editorial illustration of leafy mango trees and harvested crates in golden light"
+            alt="Rows of mature mango trees in a sunlit Indian mango orchard"
             width="1280"
             height="720"
           />
           {settings.show_sample_notice ? (
             <p className="field-hint" style={{ padding: '8px 12px', margin: 0, background: 'var(--surface)' }}>
-              Illustrative artwork shown during setup. Replace with real farm photos before launch.
+              Sample orchard photograph. Replace with your family farm&rsquo;s own photos anytime.
             </p>
           ) : null}
         </div>
