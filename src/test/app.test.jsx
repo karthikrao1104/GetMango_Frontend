@@ -451,4 +451,44 @@ describe('Get Mango storefront routes', () => {
     renderAt('/account')
     expect(await screen.findByRole('button', { name: /send password link to email/i })).toBeInTheDocument()
   })
+
+  it('lets staff hide, restore, and delete varieties in ManageCatalogPage', async () => {
+    let variety = {
+      id: 7,
+      name: 'Temp Variety',
+      is_available: true,
+      is_archived: false,
+      packs: [{ id: 70, sku: 'TMP-2KG', label: '2 kg box', weight_display: '2 kg', price_inr: '300', available_stock: 5, is_active: true, is_archived: false }],
+    }
+    let deleted = false
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    window.fetch = vi.fn(async (url, request) => {
+      if (url.endsWith('/auth/csrf/')) return Response.json({ csrfToken: 'test-token' })
+      if (url.endsWith('/manage/catalog/varieties/7/') && request?.method === 'PATCH') {
+        const body = JSON.parse(request.body)
+        variety = { ...variety, ...body }
+        return Response.json(variety)
+      }
+      if (url.endsWith('/manage/catalog/varieties/7/') && request?.method === 'DELETE') {
+        deleted = true
+        return new Response(null, { status: 204 })
+      }
+      if (url.endsWith('/manage/catalog/')) {
+        return Response.json({ varieties: deleted ? [] : [variety], pincodes: [] })
+      }
+      throw new Error(`Unexpected request to ${url}`)
+    })
+
+    render(<ManageCatalogPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /hide variety/i }))
+    expect(await screen.findByText(/hidden from customers/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /show variety/i }))
+    expect(await screen.findByText(/visible to customers again/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete$/i }))
+    expect(await screen.findByText(/"Temp Variety" deleted\./i)).toBeInTheDocument()
+    expect(deleted).toBe(true)
+    confirmSpy.mockRestore()
+  })
 })

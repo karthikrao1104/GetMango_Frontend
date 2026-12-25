@@ -241,10 +241,14 @@ export const manageApi = {
     apiRequest('/api/v1/manage/catalog/varieties/', { method: 'POST', body: formData }),
   updateVariety: (id, payload) =>
     apiRequest(`/api/v1/manage/catalog/varieties/${id}/`, { method: 'PATCH', body: payload }),
+  deleteVariety: (id) =>
+    apiRequest(`/api/v1/manage/catalog/varieties/${id}/`, { method: 'DELETE' }),
   createPack: (payload) =>
     apiRequest('/api/v1/manage/catalog/packs/', { method: 'POST', body: payload }),
   updatePack: (id, payload) =>
     apiRequest(`/api/v1/manage/catalog/packs/${id}/`, { method: 'PATCH', body: payload }),
+  deletePack: (id) =>
+    apiRequest(`/api/v1/manage/catalog/packs/${id}/`, { method: 'DELETE' }),
   createPincode: (payload) =>
     apiRequest('/api/v1/manage/catalog/pincodes/', { method: 'POST', body: payload }),
   updatePincode: (id, payload) =>

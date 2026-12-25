@@ -1,4 +1,4 @@
-import { Plus, Save, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Plus, Save, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { manageApi } from '../../api/client.js'
 
@@ -40,6 +40,7 @@ function isPackRowBlank(row) {
 
 export function ManageCatalogPage() {
   const [tab, setTab] = useState('products')
+  const [visibilityFilter, setVisibilityFilter] = useState('all')
   const [varieties, setVarieties] = useState([])
   const [pincodes, setPincodes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -122,6 +123,70 @@ export function ManageCatalogPage() {
       load()
     } catch (err) {
       setError(err?.message || 'Could not update variety.')
+    }
+  }
+
+  const toggleVarietyHidden = async (v) => {
+    setError('')
+    setNotice('')
+    const nextHidden = !v.is_archived
+    try {
+      await manageApi.updateVariety(v.id, { is_archived: nextHidden })
+      setNotice(
+        nextHidden
+          ? `"${v.name}" is now hidden from customers.`
+          : `"${v.name}" is now visible to customers again.`
+      )
+      load()
+    } catch (err) {
+      setError(err?.message || 'Could not update variety visibility.')
+    }
+  }
+
+  const handleDeleteVariety = async (v) => {
+    if (!window.confirm(`Permanently delete "${v.name}" and its packs? (If past orders exist, use Hide instead.)`)) {
+      return
+    }
+    setError('')
+    setNotice('')
+    try {
+      await manageApi.deleteVariety(v.id)
+      setNotice(`"${v.name}" deleted.`)
+      load()
+    } catch (err) {
+      setError(err?.message || `Could not delete "${v.name}". Try hiding it instead.`)
+    }
+  }
+
+  const togglePackHidden = async (p) => {
+    setError('')
+    setNotice('')
+    const nextHidden = !p.is_archived
+    try {
+      await manageApi.updatePack(p.id, { is_archived: nextHidden })
+      setNotice(
+        nextHidden
+          ? `Pack "${p.sku}" is now hidden from customers.`
+          : `Pack "${p.sku}" is now visible to customers again.`
+      )
+      load()
+    } catch (err) {
+      setError(err?.message || 'Could not update pack visibility.')
+    }
+  }
+
+  const handleDeletePack = async (p) => {
+    if (!window.confirm(`Permanently delete pack "${p.label}" (${p.sku})? (If past orders exist, use Hide instead.)`)) {
+      return
+    }
+    setError('')
+    setNotice('')
+    try {
+      await manageApi.deletePack(p.id)
+      setNotice(`Pack "${p.sku}" deleted.`)
+      load()
+    } catch (err) {
+      setError(err?.message || `Could not delete pack "${p.sku}". Try hiding it instead.`)
     }
   }
 
@@ -259,6 +324,30 @@ export function ManageCatalogPage() {
         <div className="skeleton" style={{ height: 240 }} />
       ) : tab === 'products' ? (
         <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
+            <button
+              type="button"
+              className={`mc-tab ${visibilityFilter === 'all' ? 'active' : ''}`}
+              onClick={() => setVisibilityFilter('all')}
+            >
+              All <span>{varieties.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`mc-tab ${visibilityFilter === 'visible' ? 'active' : ''}`}
+              onClick={() => setVisibilityFilter('visible')}
+            >
+              Visible <span>{varieties.filter((v) => !v.is_archived).length}</span>
+            </button>
+            <button
+              type="button"
+              className={`mc-tab ${visibilityFilter === 'hidden' ? 'active' : ''}`}
+              onClick={() => setVisibilityFilter('hidden')}
+            >
+              Hidden <span>{varieties.filter((v) => v.is_archived).length}</span>
+            </button>
+          </div>
+
           {showAddVariety ? (
             <form onSubmit={handleCreateVariety} className="mc-card">
               <div className="mc-card-head">
@@ -472,8 +561,20 @@ export function ManageCatalogPage() {
             </form>
           ) : null}
 
-          {varieties.map((v) => (
-            <section key={v.id} className="mc-card">
+          {varieties
+            .filter((v) =>
+              visibilityFilter === 'hidden'
+                ? v.is_archived
+                : visibilityFilter === 'visible'
+                  ? !v.is_archived
+                  : true
+            )
+            .map((v) => (
+            <section
+              key={v.id}
+              className="mc-card"
+              style={v.is_archived ? { borderStyle: 'dashed', opacity: 0.85, background: '#FAF6EE' } : undefined}
+            >
               <div className="mc-card-head">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   {v.image_url ? (
@@ -482,9 +583,13 @@ export function ManageCatalogPage() {
                   <div>
                     <h2 style={{ marginBottom: 2 }}>{v.name}</h2>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <span className={`badge ${v.is_available ? 'badge-green' : 'badge-muted'}`}>
-                        {v.is_available ? 'Available' : 'Paused'}
-                      </span>
+                      {v.is_archived ? (
+                        <span className="badge badge-danger">Hidden from customers</span>
+                      ) : (
+                        <span className={`badge ${v.is_available ? 'badge-green' : 'badge-muted'}`}>
+                          {v.is_available ? 'Available' : 'Paused'}
+                        </span>
+                      )}
                       {v.is_sample ? <span className="badge badge-orange">Sample</span> : null}
                     </div>
                   </div>
@@ -511,8 +616,27 @@ export function ManageCatalogPage() {
                       onChange={(e) => uploadVarietyImage(v, e.target.files?.[0])}
                     />
                   </label>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => toggleVariety(v)}>
-                    {v.is_available ? 'Pause variety' : 'Mark available'}
+                  {!v.is_archived ? (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => toggleVariety(v)}>
+                      {v.is_available ? 'Pause variety' : 'Mark available'}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => toggleVarietyHidden(v)}
+                  >
+                    {v.is_archived ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                    {v.is_archived ? 'Show variety' : 'Hide variety'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ color: 'var(--danger)' }}
+                    onClick={() => handleDeleteVariety(v)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Delete
                   </button>
                 </div>
               </div>
@@ -542,7 +666,7 @@ export function ManageCatalogPage() {
               <div className="mc-table-wrap">
                 <table className="mc-table">
                   <thead>
-                    <tr><th>SKU</th><th>Pack</th><th>Weight</th><th>Price (₹)</th><th>Stock (boxes)</th><th>Active</th><th>Save</th></tr>
+                    <tr><th>SKU</th><th>Pack</th><th>Weight</th><th>Price (₹)</th><th>Stock (boxes)</th><th>Active</th><th>Actions</th></tr>
                   </thead>
                   <tbody>
                     {v.packs.length === 0 ? (
@@ -555,8 +679,15 @@ export function ManageCatalogPage() {
                     {v.packs.map((p) => {
                       const d = packDrafts[p.id] || { price_inr: p.price_inr, available_stock: String(p.available_stock), is_active: p.is_active }
                       return (
-                        <tr key={p.id}>
-                          <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{p.sku}</td>
+                        <tr key={p.id} style={p.is_archived ? { opacity: 0.65 } : undefined}>
+                          <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                            {p.sku}
+                            {p.is_archived ? (
+                              <div>
+                                <span className="badge badge-danger" style={{ marginTop: 4 }}>Hidden</span>
+                              </div>
+                            ) : null}
+                          </td>
                           <td><strong>{p.label}</strong></td>
                           <td>{p.weight_display}</td>
                           <td>
@@ -586,10 +717,32 @@ export function ManageCatalogPage() {
                             />
                           </td>
                           <td>
-                            <button type="button" className="btn btn-primary btn-sm" onClick={() => savePack(p.id)}>
-                              <Save size={14} aria-hidden="true" />
-                              Save
-                            </button>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => savePack(p.id)}>
+                                <Save size={14} aria-hidden="true" />
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => togglePackHidden(p)}
+                                aria-label={`${p.is_archived ? 'Show' : 'Hide'} pack ${p.sku}`}
+                                title={p.is_archived ? 'Show to customers' : 'Hide from customers'}
+                              >
+                                {p.is_archived ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                                {p.is_archived ? 'Show' : 'Hide'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ color: 'var(--danger)' }}
+                                onClick={() => handleDeletePack(p)}
+                                aria-label={`Delete pack ${p.sku}`}
+                                title="Delete pack"
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       )
